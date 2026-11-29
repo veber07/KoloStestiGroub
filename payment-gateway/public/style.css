@@ -1,0 +1,30 @@
+:root { font: 16px/1.55 system-ui, sans-serif; color: #182e32; background: #edf5f3; --primary: #17635c; --border: #d6e5e2; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--primary); }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.25rem; padding: 1rem max(1rem, calc((100vw - 75rem) / 2)); background: #fff; border-bottom: 1px solid var(--border); }
+.brand { font-size: 1.25rem; font-weight: 800; text-decoration: none; }
+.panel { width: min(75rem, calc(100% - 2rem)); background: #fff; margin: 2rem auto; border: 1px solid var(--border); border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); box-shadow: 0 12px 40px #14534d12; }
+.payment { max-width: 36rem; }
+h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.1rem); }
+.amount { font-size: 2.35rem; line-height: 1.2; font-weight: 800; margin: 1.4rem 0; }
+dl { margin: 1.4rem 0; }
+dl div { padding: .55rem 0; border-bottom: 1px solid var(--border); }
+dt { font-weight: 650; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.heading, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.heading { justify-content: space-between; margin-bottom: 1rem; }
+button, .button { font: inherit; font-weight: 700; display: inline-block; padding: .55rem .9rem; border-radius: .55rem; border: 1px solid var(--primary); background: var(--primary); color: #fff; text-decoration: none; cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+button:hover:enabled, .button:hover { filter: brightness(.92); }
+.secondary { border-color: #9eb9b6; background: #f5f9f8; color: var(--primary); }
+.danger { border-color: #e1b8b8; background: #fff4f4; color: #8e3131; }
+:focus-visible { outline: 3px solid #a64c17; outline-offset: 3px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { vertical-align: top; padding: .65rem; border-bottom: 1px solid var(--border); }
+th { background: #edf5f3; }
+td { min-width: 7rem; overflow-wrap: anywhere; }
+pre { margin: 0; min-width: 15rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; }
+.warning { color: #8e3131; }
+.success { color: var(--primary); font-weight: 700; }

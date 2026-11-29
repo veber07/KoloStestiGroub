@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Historie webhooků | Platební brána</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="/">Platební brána</a><a href="/docs/">Swagger UI</a></header>
+  <main class="panel">
+    <div class="heading"><h1>Historie webhooků</h1><button id="refresh" type="button">Obnovit</button></div>
+    <p id="status" role="status"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Transakce</th><th>Objednávka</th><th>Čas odeslání</th><th>JSON payload</th><th>HTTP status</th><th>Doručení</th></tr></thead>
+        <tbody id="logs"></tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

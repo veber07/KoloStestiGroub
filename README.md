@@ -1,126 +1,72 @@
 # KoloStestiGroub
-# Kolo štěstí & Simulovaná platební brána (REST API + Webhook)
 
-Tento projekt demonstruje architekturu dvou nezávislých služeb, které spolu komunikují pomocí **REST API** (synchronní požadavky) a **Webhooků** (asynchronní události na pozadí).
+Školní projekt pro předmět webové aplikace. Dvě samostatné aplikace si přes HTTP předávají objednávky a výsledky simulovaných plateb. Virtuální kredity nemají peněžní hodnotu a nelze je vybrat ani směnit za peníze. Platební brána pracuje bez platebních údajů.
 
-## Architektura a rozdělení týmů
+| Aplikace | Adresa | Úloha |
+| --- | --- | --- |
+| Kolo štěstí | [localhost:3000](http://localhost:3000) | Účet, kreditový zůstatek, animované kolo, obchod a historie |
+| Platební brána | [localhost:4000](http://localhost:4000) | Simulované platby a [historie webhooků](http://localhost:4000/dashboard) |
 
-Projekt je rozdělen na **2 samostatné aplikace**, které běží na rozdílných portech (nebo serverech) a vyvíjejí je dvě nezávislé skupinky.
+Projekt používá Node.js, Express, SQLite z modulu `node:sqlite`, bcrypt, express-session, dotenv, HTML, CSS, vanilla JavaScript a OpenAPI se Swagger UI.
 
-### 1. Skupinka A: Kolo štěstí (Hlavní aplikace – REST API + Frontend)
+## Instalace a spuštění
 
-* **Výchozí adresa:** `http://localhost:3000` (nebo port `5000` dle stacku)
-* **Odpovědnost:**
-  * Správa uživatelů (registrace, přihlášení) a zůstatku kreditů (coinů).
-  * Herní logika kola štěstí – **výpočet výhry probíhá výhradně na backendu** (ochrana proti podvodům v prohlížeči), ukládání historie zatočení.
-  * Obchod s kredity (např. balíček *100 coinů za 50 Kč*).
-  * Vytvoření objednávky dobití ve stavu `PENDING` a její odeslání na platební bránu.
-  * **Webhook endpoint (`POST /api/webhooks/payment`)**, který přijímá potvrzení o platbě, ověřuje bezpečnostní podpis a připisuje kredity uživateli.
+Nainstalujte Node.js 24 nebo novější. V kořeni repozitáře spusťte v PowerShellu následující příkazy. Příkazy `Copy-Item` použijte při první konfiguraci.
 
-### 2. Skupinka B: Simulovaná platební brána (Externí služba – Webhook Provider)
-
-* **Výchozí adresa:** `http://localhost:4000`
-* **Odpovědnost:**
-  * Příjem požadavku na založení platby od Kola štěstí (`POST /api/payments/init`).
-  * Jednoduché webové rozhraní platební brány (zobrazení částky, výběr metody a tlačítka: **Zaplatit**, **Zrušit platbu**, **Simulovat chybu**).
-  * **Odeslání Webhooku** na `callback_url` Kola štěstí po dokončení akce uživatelem.
-  * **Živý log webhooků (Dashboard):** Tabulka/konzole přímo na webu brány, kde je vidět historie odeslaných webhooků, jejich JSON payload a HTTP status kód odpovědi (`200 OK`, `401 Unauthorized` apod.).
-
-## Jak probíhá komunikace (Flow)
-
-```
-[Uživatel] ──(1. Chce 100 coinů)──> [Kolo štěstí (Skupina A)]
-                                           │
-                      (2. POST /api/payments/init + callback_url)
-                                           ▼
-[Uživatel] <──(3. Přesměrování)──── [Platební brána (Skupina B)]
-    │
-(4. Klikne na "Zaplatit")
-    │
-    ▼
-[Platební brána] ──(5. WEBHOOK: POST /api/webhooks/payment)──> [Kolo štěstí]
-    │                                                                │
-    │ <──────────────────(6. HTTP 200 OK)────────────────────────────┘
-    │                                                      (Připsání 100 coinů)
-    └──(7. Redirect zpět na web kola)──> [Uživatel vidí kredity a točí]
+```powershell
+npm.cmd ci --prefix wheel-app
+npm.cmd ci --prefix payment-gateway
+Copy-Item wheel-app/.env.example wheel-app/.env
+Copy-Item payment-gateway/.env.example payment-gateway/.env
 ```
 
-## API Kontrakt (Dohodnuté rozhraní mezi týmy)
+Do obou souborů `.env` zapište stejnou náhodnou hodnotu `WEBHOOK_SECRET`. Pro `SESSION_SECRET` v aplikaci kola vytvořte druhou hodnotu. Příkaz pro vygenerování jedné hodnoty:
 
-Aby mohly oba týmy pracovat nezávisle, je nutné dodržet následující formát dat.
-
-### A) Založení platby (Kolo štěstí -> Platební brána)
-
-Kolo štěstí zavolá endpoint brány, když uživatel klikne na „Dobít kredity“.
-
-* **Endpoint:** `POST http://localhost:4000/api/payments/init`
-* **Request Body (JSON):**
-
-```json
-{
-  "order_id": "ord_1054",
-  "user_id": 12,
-  "amount": 50,
-  "currency": "CZK",
-  "credits_to_add": 100,
-  "callback_url": "http://localhost:3000/api/webhooks/payment",
-  "return_url": "http://localhost:3000/shop?order=ord_1054"
-}
+```powershell
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-* **Response (HTTP `201 Created`):**
+Výchozí porty a adresy už jsou v příkladech konfigurace. Pokud je změníte, nastavte v obou souborech shodné `WHEEL_URL` a `GATEWAY_URL` s odpovídajícími porty. V prohlížeči používejte hostitele z konfigurace. Databáze se vytvoří při prvním startu. Session je pro lokální vývoj uložena v paměti a restart kola vyžaduje nové přihlášení.
 
-```json
-{
-  "transaction_id": "tx_998877",
-  "payment_url": "http://localhost:4000/pay/tx_998877"
-}
+Spusťte bránu a kolo ve dvou samostatných terminálech z kořene projektu.
+
+```powershell
+npm.cmd start --prefix payment-gateway
 ```
 
-*(Kolo štěstí následně přesměruje prohlížeč uživatele na `payment_url`.)*
-
-### B) Potvrzení platby – WEBHOOK (Platební brána -> Kolo štěstí)
-
-Jakmile uživatel na bráně klikne na **Zaplatit** (nebo **Zrušit**), server brány odešle na pozadí HTTP `POST` požadavek na `callback_url`.
-
-* **Endpoint:** `POST http://localhost:3000/api/webhooks/payment`
-* **Hlavičky (Headers):**
-  * `Content-Type: application/json`
-  * `X-Webhook-Signature: <HMAC_SHA256_HASH>`
-* **Request Body (JSON):**
-
-```json
-{
-  "event": "payment.completed",
-  "transaction_id": "tx_998877",
-  "order_id": "ord_1054",
-  "status": "PAID",
-  "paid_at": "2026-11-24T15:10:00Z"
-}
+```powershell
+npm.cmd start --prefix wheel-app
 ```
 
-*(Možné hodnoty `status`: `"PAID"` nebo `"FAILED"`)*
+## Struktura
 
-* **Očekávaná odpověď od Kola štěstí:** HTTP `200 OK` (např. `{ "received": true }`).
+```text
+wheel-app/         Aplikace kola, REST endpointy, české rozhraní a SQLite
+payment-gateway/   Aplikace brány, HTTP webhook, dashboard a samostatná SQLite
+docs/              Kontrakt OpenAPI, Swagger UI a dokumentace webhooku
+tests/             Integrační testy přes HTTP s dočasnými databázemi
+```
 
-## Klíčové bezpečnostní a technické prvky
+Obě aplikace mají vlastní `app.js`, `public/`, `routes/`, `database/`, `package.json` a `.env.example`.
 
-1. **Ověření podpisu (HMAC SHA-256):**
-   * Oba týmy mají v `.env` souboru uložený stejný tajný klíč: `WEBHOOK_SECRET="tajny_klic_123"`.
-   * Platební brána vytvoří HMAC SHA-256 podpis z JSON těla požadavku pomocí tohoto klíče a pošle ho v hlavičce `X-Webhook-Signature`.
-   * Kolo štěstí podpis přepočítá. Pokud nesedí, vrátí `401 Unauthorized` a kredity nepřipíše (ochrana proti falešným požadavkům z Postmana).
+## Komunikace
 
-2. **Idempotence (Ochrana proti dvojímu připsání):**
-   * Pokud brána pošle stejný webhook dvakrát (např. při opakovaném pokusu), Kolo štěstí zkontroluje stav `order_id` v databázi. Pokud už je ve stavu `PAID`, kredity znovu nepřičte a pouze vrátí `200 OK`.
+1. Kolo převezme ID balíčku z prohlížeče, vyhledá serverovou cenu a počet kreditů a uloží objednávku jako `PENDING`.
+2. Zavolá `POST /api/payments/init` se svou callback a návratovou URL. Brána odpoví ID transakce a odkazem na platbu. Kolo uloží ID transakce a prohlížeč otevře odkaz.
+3. Brána po akci uživatele uloží výsledek a odešle podepsaný webhook. Při doručení vrátí uživatele do obchodu.
+4. Kolo ověří podpis a ID transakce. V jedné SQLite transakci zapíše konečný stav objednávky a při úspěchu připíše kredity.
 
-3. **Retry mechanismus (Bonus pro Skupinku B):**
-   * Pokud server Kola štěstí neodpoví statusem `200` (nebo je dočasně vypnutý), platební brána zkusí webhook odeslat znovu (např. po 5 sekundách, max. 3 pokusy).
+- [Úplný kontrakt OpenAPI](docs/openapi.yaml)
+- [Swagger UI Kola štěstí](http://localhost:3000/docs/)
+- [Swagger UI platební brány](http://localhost:4000/docs/)
+- [Podpis webhooku, stavový diagram a chybové odpovědi](docs/webhook.md)
 
-## Kontrolní seznam (Checklist) před integrací
+## Ověření
 
-* [ ] **Společně:** Odsouhlasit názvy polí v JSONu a hodnotu `WEBHOOK_SECRET`.
-* [ ] **Skupina A (Kolo):** Mít připravenou DB tabulku `orders` (`order_id`, `user_id`, `credits`, `status`).
-* [ ] **Skupina A (Kolo):** Mít funkční endpoint `POST /api/webhooks/payment` otestovaný lokálně přes Postman/cURL.
-* [ ] **Skupina B (Brána):** Mít funkční endpoint `POST /api/payments/init` a stránku `/pay/:transaction_id`.
-* [ ] **Skupina B (Brána):** Implementovat odeslání `POST` webhooku s hlavičkou `X-Webhook-Signature` a výpis do logu na frontendu.
-* [ ] **Integrace:** Propojit obě aplikace a otestovat celý průchod od nákupu po zatočení kolem.
+Zaregistrujte se, otevřete obchod, vyberte balíček 100 kreditů a na bráně klikněte na **Zaplatit**. Po návratu obchod zobrazí připsání 100 kreditů. Na kole klikněte na **Zatočit** a v **Historii** ověřte platbu i výsledek zatočení. Vyzkoušejte také zrušení druhé platby a zkontrolujte oba webhooky na dashboardu brány. Výhra je náhodná a nový zůstatek odpovídá předchozímu zůstatku minus 10 kreditů plus výhra.
+
+Automatické integrační testy spusťte z kořene po instalaci závislostí. Samy spouštějí obě aplikace s dočasnými databázemi a volnými porty.
+
+```powershell
+node --test tests/integration.test.js
+```

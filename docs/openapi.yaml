@@ -1,0 +1,403 @@
+openapi: 3.1.0
+info:
+  title: KoloStestiGroub
+  version: 1.0.0
+  description: Rozhraní kola štěstí a simulované platební brány.
+servers:
+  - url: http://localhost:3000
+    description: Kolo štěstí
+paths:
+  /api/auth/register:
+    post:
+      summary: Vytvoří účet a přihlásí uživatele
+      tags: [Účet]
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '201':
+          description: Vytvořený účet a session cookie
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/auth/login:
+    post:
+      summary: Přihlásí uživatele
+      tags: [Účet]
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '200':
+          description: Účet a session cookie
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/auth/logout:
+    post:
+      summary: Zruší session
+      tags: [Účet]
+      responses:
+        '200':
+          description: Odhlášení
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logged_out]
+                properties:
+                  logged_out: { type: boolean, const: true }
+  /api/user:
+    get:
+      summary: Vrátí jméno a zůstatek přihlášeného uživatele
+      tags: [Účet]
+      security: [{ Session: [] }]
+      responses:
+        '200':
+          description: Aktuální účet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/wheel/config:
+    get:
+      summary: Vrátí cenu zatočení a výhry polí v pořadí na kole
+      tags: [Kolo]
+      security: [{ Session: [] }]
+      responses:
+        '200':
+          description: Nastavení kola
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cost, rewards]
+                properties:
+                  cost: { type: integer, example: 10 }
+                  rewards:
+                    type: array
+                    items: { type: integer }
+                    example: [0, 5, 0, 10, 5, 20, 0, 50]
+        '401': { $ref: '#/components/responses/Error' }
+  /api/wheel/spin:
+    post:
+      summary: Zatočí kolem a uloží výsledek
+      tags: [Kolo]
+      security: [{ Session: [] }]
+      responses:
+        '200':
+          description: Výsledek a nový zůstatek
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [segment, cost, reward, credits]
+                properties:
+                  segment: { type: integer, minimum: 0, description: Index pole od nuly }
+                  cost: { type: integer, example: 10 }
+                  reward: { type: integer, example: 20 }
+                  credits: { type: integer, example: 110 }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/wheel/history:
+    get:
+      summary: Vrátí historii zatočení aktuálního uživatele
+      tags: [Kolo]
+      security: [{ Session: [] }]
+      responses:
+        '200':
+          description: Zatočení od nejnovějšího
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Spin' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/shop/packages:
+    get:
+      summary: Nabídka balíčků kreditů
+      tags: [Obchod]
+      responses:
+        '200':
+          description: Balíčky
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Package' }
+  /api/shop/order:
+    post:
+      summary: Vytvoří objednávku a vrátí adresu simulované platby
+      tags: [Obchod]
+      security: [{ Session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package_id]
+              properties:
+                package_id: { type: string, enum: ['100', '250', '600'] }
+      responses:
+        '201':
+          description: Objednávka čekající na potvrzení a adresa pro přesměrování
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/PaymentLink' }
+                  - type: object
+                    required: [order_id]
+                    properties:
+                      order_id: { type: string, example: ord_1054 }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/shop/orders:
+    get:
+      summary: Vrátí objednávky aktuálního uživatele
+      tags: [Obchod]
+      security: [{ Session: [] }]
+      responses:
+        '200':
+          description: Objednávky od nejnovější
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/webhooks/payment:
+    post:
+      summary: Ověří výsledek simulované platby a případně připíše kredity
+      tags: [Webhook]
+      parameters:
+        - name: X-Webhook-Signature
+          in: header
+          required: true
+          description: HMAC SHA-256 spočtený z přesných bajtů těla
+          schema: { type: string, pattern: '^[a-fA-F0-9]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Webhook' }
+      responses:
+        '200':
+          description: Potvrzení doručení včetně opakovaného stejného stavu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, const: true }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/payments/init:
+    servers: &gateway
+      - url: http://localhost:4000
+        description: Simulovaná platební brána
+    post:
+      summary: Založí simulovanou platbu
+      tags: [Brána]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: Založená platba a odkaz na její stránku
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentLink' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /pay/{transaction_id}:
+    servers: *gateway
+    parameters: [{ $ref: '#/components/parameters/TransactionId' }]
+    get:
+      summary: Zobrazí stránku konkrétní platby
+      tags: [Brána]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/payments/{transaction_id}/complete:
+    servers: *gateway
+    parameters: [{ $ref: '#/components/parameters/TransactionId' }]
+    post:
+      summary: Potvrdí platbu a odešle webhook PAID
+      tags: [Brána]
+      responses: &actions
+        '303':
+          description: Přesměrování na návratovou adresu při doručení nebo na stránku platby při nedoručení
+          headers:
+            Location: { schema: { type: string, format: uri-reference } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/payments/{transaction_id}/cancel:
+    servers: *gateway
+    parameters: [{ $ref: '#/components/parameters/TransactionId' }]
+    post:
+      summary: Zruší platbu a odešle webhook FAILED
+      tags: [Brána]
+      responses: *actions
+  /api/payments/{transaction_id}/fail:
+    servers: *gateway
+    parameters: [{ $ref: '#/components/parameters/TransactionId' }]
+    post:
+      summary: Ukončí platbu chybou a odešle webhook FAILED
+      tags: [Brána]
+      responses: *actions
+  /api/webhooks/logs:
+    servers: *gateway
+    get:
+      summary: Vrátí historii odeslaných webhooků
+      tags: [Brána]
+      responses:
+        '200':
+          description: Záznamy doručení od nejnovějšího
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WebhookLog' }
+  /dashboard:
+    servers: *gateway
+    get:
+      summary: Zobrazí historii webhooků v prohlížeči
+      tags: [Brána]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+components:
+  securitySchemes:
+    Session:
+      type: apiKey
+      in: cookie
+      name: wheel.sid
+      description: Session cookie získaná po registraci nebo přihlášení.
+  parameters:
+    TransactionId:
+      name: transaction_id
+      in: path
+      required: true
+      schema: { type: string, example: tx_998877 }
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [username, password]
+            properties:
+              username: { type: string, pattern: '^[a-zA-Z0-9_-]{3,24}$', example: student }
+              password: { type: string, format: password, minLength: 8, description: Nejvýše 72 bajtů v UTF-8 }
+  responses:
+    Error:
+      description: Chyba požadavku s českým popisem
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+    Html:
+      description: Webová stránka
+      content:
+        text/html:
+          schema: { type: string }
+  schemas:
+    User:
+      type: object
+      required: [id, username, credits]
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        credits: { type: integer, minimum: 0 }
+    Spin:
+      type: object
+      required: [id, cost, reward, created_at]
+      properties:
+        id: { type: integer }
+        cost: { type: integer }
+        reward: { type: integer }
+        created_at: { type: string, format: date-time }
+    Package:
+      type: object
+      required: [id, amount, currency, credits]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+        currency: { type: string, const: CZK }
+        credits: { type: integer }
+    Order:
+      type: object
+      required: [order_id, transaction_id, amount, currency, credits, status, created_at]
+      properties:
+        order_id: { type: string }
+        transaction_id: { type: [string, 'null'] }
+        amount: { type: integer }
+        currency: { type: string, const: CZK }
+        credits: { type: integer }
+        status: { type: string, enum: [PENDING, PAID, FAILED] }
+        created_at: { type: string, format: date-time }
+    PaymentInput:
+      type: object
+      required: [order_id, user_id, amount, currency, credits_to_add, callback_url, return_url]
+      properties:
+        order_id: { type: string, pattern: '^ord_[a-zA-Z0-9_-]{1,80}$', example: ord_1054 }
+        user_id: { type: integer, minimum: 1, example: 12 }
+        amount: { type: integer, minimum: 1, example: 50 }
+        currency: { type: string, const: CZK, example: CZK }
+        credits_to_add: { type: integer, minimum: 1, example: 100 }
+        callback_url: { type: string, format: uri, example: 'http://localhost:3000/api/webhooks/payment' }
+        return_url: { type: string, format: uri, example: 'http://localhost:3000/shop?order=ord_1054' }
+    PaymentLink:
+      type: object
+      required: [transaction_id, payment_url]
+      properties:
+        transaction_id: { type: string, example: tx_998877 }
+        payment_url: { type: string, format: uri, example: 'http://localhost:4000/pay/tx_998877' }
+    Webhook:
+      type: object
+      required: [event, transaction_id, order_id, status, paid_at]
+      properties:
+        event: { type: string, enum: [payment.completed, payment.failed] }
+        transaction_id: { type: string }
+        order_id: { type: string }
+        status: { type: string, enum: [PAID, FAILED] }
+        paid_at: { type: [string, 'null'], format: date-time }
+      oneOf:
+        - properties:
+            status: { const: PAID }
+            event: { const: payment.completed }
+            paid_at: { type: string }
+        - properties:
+            status: { const: FAILED }
+            event: { const: payment.failed }
+            paid_at: { type: 'null' }
+      examples:
+        - { event: payment.completed, transaction_id: tx_998877, order_id: ord_1054, status: PAID, paid_at: '2026-11-24T15:10:00Z' }
+    WebhookLog:
+      type: object
+      required: [id, transaction_id, order_id, sent_at, payload, http_status, delivered, error]
+      properties:
+        id: { type: integer }
+        transaction_id: { type: string }
+        order_id: { type: string }
+        sent_at: { type: string, format: date-time }
+        payload: { $ref: '#/components/schemas/Webhook' }
+        http_status: { type: [integer, 'null'] }
+        delivered: { type: boolean }
+        error: { type: [string, 'null'] }

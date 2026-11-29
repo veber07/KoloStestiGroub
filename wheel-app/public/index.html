@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kolo štěstí</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Kolo štěstí</a>
+    <nav id="navigation" aria-label="Hlavní navigace" hidden>
+      <a href="/">Kolo</a><a href="/shop">Obchod</a><a href="/history">Historie</a>
+    </nav>
+    <div id="account" hidden>
+      <span id="username"></span><span class="balance"><strong id="credits"></strong> kreditů</span>
+      <button id="logout" class="secondary" type="button">Odhlásit</button>
+    </div>
+  </header>
+  <main>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="auth" class="panel" hidden>
+      <h1>Kolo štěstí</h1>
+      <p>Zatočte kolem a hrajte o virtuální kredity.</p>
+      <div class="grid auth-grid">
+        <form id="login">
+          <h2>Přihlášení</h2>
+          <label for="login-name">Uživatelské jméno</label>
+          <input id="login-name" name="username" autocomplete="username" required>
+          <label for="login-password">Heslo</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          <button>Přihlásit se</button>
+        </form>
+        <form id="register">
+          <h2>Registrace</h2>
+          <label for="register-name">Uživatelské jméno</label>
+          <input id="register-name" name="username" autocomplete="username" pattern="[A-Za-z0-9_\-]{3,24}" required>
+          <small>3–24 znaků. Písmena A–Z, číslice, podtržítko a pomlčka.</small>
+          <label for="register-password">Heslo</label>
+          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <small>Alespoň 8 znaků.</small>
+          <button>Vytvořit účet</button>
+        </form>
+      </div>
+    </section>
+    <section id="game" class="panel game" hidden>
+      <h1>Zatočte kolem</h1>
+      <p>Jedno zatočení stojí <strong id="spin-cost"></strong> kreditů.</p>
+      <div class="wheel-frame" aria-hidden="true">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="560" height="560"></canvas>
+      </div>
+      <button id="spin" type="button" disabled>Zatočit</button>
+      <p id="spin-result" role="status" aria-live="polite"></p>
+    </section>
+    <section id="shop" class="panel" hidden>
+      <h1>Obchod s kredity</h1>
+      <p>Vyberte balíček a vyzkoušejte simulovanou platbu.</p>
+      <p id="order-result" role="status"></p>
+      <div id="packages" class="grid packages"></div>
+    </section>
+    <section id="history" class="panel" hidden>
+      <h1>Historie</h1>
+      <h2>Zatočení</h2>
+      <div class="table-wrap">
+        <table><thead><tr><th>Čas</th><th>Cena</th><th>Výhra</th></tr></thead><tbody id="spins"></tbody></table>
+      </div>
+      <h2>Objednávky</h2>
+      <div class="table-wrap">
+        <table><thead><tr><th>Čas</th><th>Objednávka</th><th>Kredity</th><th>Cena</th><th>Stav</th></tr></thead><tbody id="orders"></tbody></table>
+      </div>
+    </section>
+  </main>
+  <footer>Kredity jsou virtuální a nemají peněžní hodnotu. <a href="/docs/">Swagger UI</a></footer>
+</body>
+</html>
